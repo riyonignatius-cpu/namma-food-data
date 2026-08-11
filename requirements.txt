@@ -1,0 +1,11 @@
+pandas
+duckdb
+sqlglot
+scikit-learn
+shap
+
+# Added in later phases:
+# fastapi
+# uvicorn
+# anthropic  (or openai)
+# streamlit
