@@ -12,7 +12,7 @@ Scoped as a portfolio project — see the project chat history for the full
 | Phase | What | Status |
 |-------|------|--------|
 | 1 | Data cleaning + DuckDB load | ✅ Done, tested |
-| 2-3 | NL → SQL + guardrails | ⬜ Not started |
+| 2-3 | NL → SQL + guardrails | ✅ Done, tested (guardrail: real cases; full pipeline: mocked LLM) |
 | 4 | Classifier (highly rated y/n) + SHAP | ⬜ Not started |
 | 5 | Eval set (30-50 Q/SQL pairs, scored) | ⬜ Not started |
 | 6 | Frontend (Streamlit/React) | ⬜ Not started |

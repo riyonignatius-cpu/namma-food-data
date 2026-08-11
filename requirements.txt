@@ -3,9 +3,9 @@ duckdb
 sqlglot
 scikit-learn
 shap
+anthropic
 
 # Added in later phases:
 # fastapi
 # uvicorn
-# anthropic  (or openai)
 # streamlit
