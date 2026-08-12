@@ -4,6 +4,8 @@ sqlglot
 scikit-learn
 shap
 anthropic
+joblib
+matplotlib
 
 # Added in later phases:
 # fastapi
