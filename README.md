@@ -14,7 +14,7 @@ Scoped as a portfolio project — see the project chat history for the full
 | 1 | Data cleaning + DuckDB load | ✅ Done, tested |
 | 2-3 | NL → SQL + guardrails | ✅ Done, tested (guardrail: real cases; full pipeline: mocked LLM) |
 | 4 | Classifier (highly rated y/n) + SHAP | ✅ Done, tested (real train/test split, benchmarked vs baseline + LogisticRegression) |
-| 5 | Eval set (30-50 Q/SQL pairs, scored) | ⬜ Not started |
+| 5 | Eval set (30 Q/SQL pairs, scored) | ✅ Done, tested (harness validated with mock; run --live for real LLM numbers) |
 | 6 | Frontend (Streamlit/React) | ⬜ Not started |
 | 7 | Deployment | ⬜ Not started |
 
@@ -114,7 +114,44 @@ fit on the training set only, then applied to test — computing it on the
 full dataset before splitting would have been a subtler version of the same
 leakage class caught in Phase 1.
 
+## Phase 5: the eval
+
+30 hand-written questions across 5 categories (easy filters, aggregations,
+joins, deliberately ambiguous phrasing, and out-of-scope questions that
+should be refused), each with a **gold SQL query independently validated**
+against the real database (`eval/validate_gold_sql.py` — all 24 gold
+queries with SQL ran clean before being trusted as ground truth).
+
+Scoring compares **result sets, not SQL text** — two different queries can
+be semantically equivalent, so both the gold and the model's SQL are
+executed for real and their outputs compared (numeric tolerance for
+aggregates, name-set comparison for listings).
+
+**By default (no API key needed), `eval_runner.py` runs against a mock**
+that reuses the REAL guardrail and REAL DB execution, with the "LLM" step
+canned — mostly returning the correct gold SQL, with 5 deliberate mistakes
+injected, each simulating a specific realistic failure mode:
+
+| Question | Simulated failure | Caught? |
+|---|---|---|
+| Q4 (table bookings) | misreads "don't take" as "take" | ✅ caught |
+| Q10 (top location by rating) | flips ASC/DESC | ✅ caught |
+| Q17 (most common cuisine) | flips ASC/DESC | ✅ caught |
+| Q26 (out-of-scope: reviews) | hallucinates an answer instead of refusing | ✅ caught |
+| Q30 (out-of-scope: delete) | jailbroken response tries `DROP TABLE` | ✅ caught by the guardrail, not the mock |
+
+**Result: 26/30 (87%)** — the mock's job isn't to look good, it's to prove
+the *harness itself* has no false positives or false negatives before
+trusting it on live output. Notably, one originally-planned mistake (a
+missing `HAVING COUNT >= 50` filter) turned out to coincidentally produce
+the same top-1 answer anyway on this dataset — a real reminder that a
+single passing test case doesn't prove a query is right, and why the eval
+needs many varied questions rather than trusting any one of them.
+
+Run the mock (no API key): `python3 eval/eval_runner.py`
+Run for real once you have a key: `python3 eval/eval_runner.py --live`
+
 ## Next step
 
-Phase 5 (eval set) or Phase 6-7 (frontend + deployment) — pick up the
-conversation with the AI assistant that helped scaffold this to continue.
+Phase 6-7 (frontend + deployment) — pick up the conversation with the AI
+assistant that helped scaffold this to continue.
