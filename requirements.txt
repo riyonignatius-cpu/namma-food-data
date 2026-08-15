@@ -1,13 +1,9 @@
 pandas
 duckdb
 sqlglot
-scikit-learn
+scikit-learn==1.9.0
 shap
 anthropic
 joblib
 matplotlib
-
-# Added in later phases:
-# fastapi
-# uvicorn
-# streamlit
+streamlit

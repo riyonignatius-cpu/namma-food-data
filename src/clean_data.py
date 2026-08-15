@@ -87,6 +87,34 @@ def main():
     df["cost_for_two"] = df["approx_cost(for two people)"].apply(parse_cost)
     log(f"- Rows with unparseable cost (set to null, kept): {df['cost_for_two'].isna().sum()}")
 
+    # 3b. AMENDMENT (found while building Phase 6): the rate-based corruption
+    # filter above only caught rows where the shift happened to land garbage
+    # IN the rate column. A small number of rows have the corruption land in
+    # OTHER columns instead (name/location/rest_type/listed_in_type), which
+    # slipped through undetected until real category values were pulled for
+    # a UI dropdown. Same root cause, different symptom -- caught late
+    # because nothing before this point actually inspected those columns'
+    # content, only their nullness. Fingerprint of this corruption: an
+    # embedded newline, an unusually long value, or a fragment of the
+    # original review-tuple text (`'Rated ...` / `('Rated ...`) -- all things
+    # that never appear in a legitimate name/location/category string.
+    def looks_corrupted(s, max_len):
+        if pd.isna(s):
+            return False
+        s = str(s)
+        if "\n" in s or len(s) > max_len:
+            return True
+        return bool(re.match(r"^\s*\(?'?\(?Rated", s, re.IGNORECASE))
+
+    corruption_checks = {"name": 80, "location": 40, "rest_type": 60, "listed_in(type)": 80}
+    still_corrupted = pd.Series(False, index=df.index)
+    for col, max_len in corruption_checks.items():
+        if col in df.columns:
+            still_corrupted |= df[col].apply(lambda v: looks_corrupted(v, max_len))
+    log(f"- Additional rows with corruption leaked into name/location/rest_type/listed_in_type "
+        f"(missed by the rate-only check above): {still_corrupted.sum()}")
+    df = df[~still_corrupted].copy()
+
     # 4. Normalize booleans
     df["online_order"] = df["online_order"].map({"Yes": True, "No": False})
     df["book_table"] = df["book_table"].map({"Yes": True, "No": False})

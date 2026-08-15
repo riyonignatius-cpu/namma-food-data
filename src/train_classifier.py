@@ -59,6 +59,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report, confusion_matrix
 
+from model_utils import RareCategoryBucketer
+
 DB_PATH = "zomato.duckdb"
 MODELS_DIR = Path("models")
 MODELS_DIR.mkdir(exist_ok=True)
@@ -76,31 +78,16 @@ def log(msg=""):
     log_lines.append(str(msg))
 
 
-class RareCategoryBucketer:
-    """Buckets rare category values into 'Other'. Fit on train, apply to test --
-    prevents test-set category frequencies from leaking into preprocessing."""
-
-    def __init__(self, top_n_map: dict):
-        self.top_n_map = top_n_map
-        self.top_categories_ = {}
-
-    def fit(self, df: pd.DataFrame):
-        for col, top_n in self.top_n_map.items():
-            filled = df[col].fillna("Unknown")
-            self.top_categories_[col] = set(filled.value_counts().nlargest(top_n).index)
-        return self
-
-    def transform(self, df: pd.DataFrame) -> pd.DataFrame:
-        out = df.copy()
-        for col, top_set in self.top_categories_.items():
-            filled = out[col].fillna("Unknown")
-            out[col + "_b"] = filled.where(filled.isin(top_set), other="Other")
-        return out
-
-
 def load_dataset() -> pd.DataFrame:
     con = duckdb.connect(DB_PATH, read_only=True)
-    restaurants = con.execute("SELECT * FROM restaurants").fetchdf()
+    # ORDER BY is not optional here: DuckDB does not guarantee row order for
+    # an unordered SELECT, and train_test_split() below splits by array
+    # POSITION. Without a deterministic order, the same random_state can
+    # assign genuinely different restaurants to train/test on different
+    # machines or DuckDB versions -- same code, same seed, silently
+    # different split, different metrics. Caught by testing on a second
+    # machine and getting different numbers than the first.
+    restaurants = con.execute("SELECT * FROM restaurants ORDER BY restaurant_id").fetchdf()
     cuisines = con.execute(
         "SELECT restaurant_id, COUNT(*) AS cuisine_count FROM restaurant_cuisines GROUP BY restaurant_id"
     ).fetchdf()
@@ -185,14 +172,15 @@ def main():
         fitted_pipes[name] = pipe
 
     log("\n## Precision/recall tradeoff (read this before picking a model)")
-    log("LogisticRegression and RandomForest land at the same F1 (~0.64) on the highly-rated "
-        "class via two different tradeoffs: LogisticRegression favors recall (catches more "
-        "actual highly-rated restaurants, at the cost of more false positives), RandomForest "
-        "favors precision (fewer false positives, but misses more true positives). Which one is "
-        "'better' depends on the use case -- a discovery feature that shouldn't miss hidden gems "
-        "wants recall; a feature recommending 'safe bets' wants precision. RandomForest was "
-        "picked as primary here for the stronger precision and because tree-based SHAP is exact "
-        "and fast -- not because it's unambiguously the better model.")
+    log("RandomForest and LogisticRegression trade recall for precision -- LogisticRegression "
+        "favors recall (catches more actual highly-rated restaurants, at the cost of more false "
+        "positives), RandomForest favors precision (fewer false positives, misses more true "
+        "positives). Which one is 'better' depends on the use case -- a discovery feature that "
+        "shouldn't miss hidden gems wants recall; a feature recommending 'safe bets' wants "
+        "precision. RandomForest was picked as primary here for the stronger precision and F1, "
+        "and because tree-based SHAP is exact and fast. NOTE: exact numbers vary slightly by "
+        "machine (see README 'reproducibility' section) -- the tradeoff SHAPE is the reliable "
+        "part, not the third decimal place.")
 
     best_pipe = fitted_pipes["RandomForest"]
     joblib.dump(best_pipe, MODELS_DIR / "classifier_pipeline.joblib")
