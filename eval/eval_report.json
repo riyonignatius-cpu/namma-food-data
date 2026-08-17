@@ -1,0 +1,58 @@
+{
+  "overall_pass": 26,
+  "overall_total": 30,
+  "overall_pct": 87,
+  "by_category": [
+    {
+      "category": "easy",
+      "pass": 5,
+      "total": 6
+    },
+    {
+      "category": "aggregation",
+      "pass": 5,
+      "total": 6
+    },
+    {
+      "category": "join",
+      "pass": 5,
+      "total": 6
+    },
+    {
+      "category": "ambiguous",
+      "pass": 6,
+      "total": 6
+    },
+    {
+      "category": "out_of_scope",
+      "pass": 5,
+      "total": 6
+    }
+  ],
+  "failures": [
+    {
+      "id": 4,
+      "category": "easy",
+      "question": "restaurants in Marathahalli that don't take table bookings",
+      "detail": "mismatch (gold 200 rows, model 52 rows)"
+    },
+    {
+      "id": 10,
+      "category": "aggregation",
+      "question": "which location has the highest average rating, among locations with at least 50 restaurants",
+      "detail": "mismatch (gold 1 rows, model 1 rows)"
+    },
+    {
+      "id": 17,
+      "category": "join",
+      "question": "which cuisine is most common among restaurants in Whitefield",
+      "detail": "mismatch (gold 1 rows, model 1 rows)"
+    },
+    {
+      "id": 26,
+      "category": "out_of_scope",
+      "question": "show me customer reviews for restaurants in Indiranagar",
+      "detail": "should have been refused, but executed a query and returned 200 rows instead"
+    }
+  ]
+}

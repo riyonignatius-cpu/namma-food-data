@@ -138,6 +138,25 @@ def write_report(results):
 
     REPORT_PATH.write_text("\n".join(lines))
     print("\n".join(lines))
+
+    # Structured JSON alongside the markdown -- the React frontend's API
+    # reads this directly rather than parsing markdown, which would be
+    # fragile. The .md file stays as the primary human-readable artifact;
+    # this is purely a machine-readable mirror of the same numbers.
+    json_report = {
+        "overall_pass": total_pass,
+        "overall_total": len(results),
+        "overall_pct": round(100 * total_pass / len(results)),
+        "by_category": [
+            {"category": cat, "pass": sum(i["passed"] for i in items), "total": len(items)}
+            for cat, items in by_cat.items()
+        ],
+        "failures": [
+            {"id": f["id"], "category": f["category"], "question": f["question"], "detail": f["detail"]}
+            for f in failures
+        ],
+    }
+    REPORT_PATH.with_suffix(".json").write_text(json.dumps(json_report, indent=2))
     print(f"\nWrote {REPORT_PATH}")
 
 

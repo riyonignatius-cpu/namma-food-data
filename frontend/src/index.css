@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #FBF3E7;
+  color: #241C1A;
+}
+
+.card {
+  @apply bg-white border border-charcoal/10 rounded-2xl shadow-sm transition-all duration-200;
+}
+.card:hover {
+  @apply shadow-md -translate-y-0.5;
+}
+
+.eyebrow {
+  @apply font-display font-bold text-xs tracking-widest uppercase text-turmeric;
+}
+
+/* the signature "prediction slip" receipt card */
+.receipt-card {
+  @apply bg-white border border-dashed border-inkSoft/60 rounded p-6 relative shadow-sm;
+  animation: slip-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes slip-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}.receipt-card::before {
+  content: "PREDICTION SLIP";
+  @apply font-display font-bold text-[0.65rem] tracking-[0.15em] text-inkSoft block mb-1;
+}
+
+.tag-chip {
+  @apply inline-flex items-center gap-1 font-semibold text-sm px-3 py-1 rounded-pill mr-1.5 mb-1.5;
+  @apply transition-transform duration-150;
+}
+.tag-chip:hover { @apply scale-105; }
+.tag-chip.toward { @apply bg-vermillion/10 text-vermillion; }
+.tag-chip.away { @apply bg-inkSoft/10 text-inkSoft; }
+
+.input {
+  @apply w-full border border-charcoal/15 rounded-xl px-3 py-2 bg-white text-sm;
+  @apply transition-colors duration-150;
+  @apply focus:outline-none focus:ring-2 focus:ring-vermillion/40 focus:border-vermillion/40;
+}
+
+.btn-primary {
+  @apply bg-vermillion text-cream font-display font-bold rounded-xl transition-all duration-150;
+  @apply hover:bg-vermillion/90 hover:shadow-md active:scale-[0.98];
+  @apply disabled:opacity-50 disabled:hover:shadow-none disabled:active:scale-100;
+}
+
+/* skeleton loading state, instead of plain "Loading..." text */
+.skeleton {
+  @apply bg-charcoal/10 rounded-lg animate-pulse;
+}
+
+/* recharts tooltip retheme -- default is unstyled plain white/black */
+.recharts-default-tooltip {
+  @apply !bg-charcoal !text-cream !border-none !rounded-lg !text-sm !shadow-lg;
+}
+.recharts-tooltip-label { @apply !text-turmeric !font-semibold; }
+
+table tbody tr {
+  @apply transition-colors duration-100 hover:bg-creamDeep/60;
+}
+
+.tab-content {
+  animation: content-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}

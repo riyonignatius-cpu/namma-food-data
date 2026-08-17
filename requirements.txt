@@ -7,3 +7,6 @@ anthropic
 joblib
 matplotlib
 streamlit
+plotly
+fastapi
+uvicorn[standard]

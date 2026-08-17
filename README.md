@@ -180,42 +180,96 @@ Run for real once you have a key: `python3 eval/eval_runner.py --live`
 
 ## Phase 6: the frontend
 
-`app.py` — a Streamlit app with three tabs:
-- **Ask a question** — the NL-to-SQL pipeline from Phase 2-3, live (needs `ANTHROPIC_API_KEY`)
-- **Predict a rating** — the Phase 4 classifier, with a **live, per-prediction SHAP
-  explanation** (not just the static global plot — the actual top factors behind
-  *this specific* prediction). Needs no API key at all.
-- **Eval results** — renders `eval/eval_report.md` directly in the app.
+**Two iterations exist in this repo.** The first was a Streamlit app
+(`app.py`) — fast to build, fully functional, but visually capped by what
+Streamlit's component system can do. After seeing a more polished reference
+site, it was rebuilt as a proper **React frontend + FastAPI backend**,
+which is now the primary way to run this project. `app.py` is left in place
+as a working, lighter-weight alternative (no Node.js required), not because
+it's broken.
 
-Run it:
+### Running the real frontend (`backend/` + `frontend/`)
+
+This needs **two terminals running at the same time** — a Python API server
+and a React dev server, talking to each other.
+
+**Terminal 1 — backend:**
 ```bash
-streamlit run app.py
+python -m pip install -r requirements.txt
+uvicorn backend.main:app --reload --port 8000
 ```
 
-**A real bug caught while building this, worth knowing:** the classifier's
-category-bucketing class (`RareCategoryBucketer`) was originally defined
-inside `train_classifier.py`'s `__main__` block. That works fine when the
-same script both trains and uses the model, but joblib pickles a reference
-to a class's *module path*, not its code — so loading the saved model from
-a different script (this app) failed with `Can't get attribute
-'RareCategoryBucketer' on <module '__main__'>`. Fixed by moving the class
-into its own module (`src/model_utils.py`) that both `train_classifier.py`
-and `app.py` import from, giving it a stable, resolvable import path.
-Caught by testing the load-and-predict path standalone before assuming it'd
-"just work" inside the app — exactly the kind of bug that only shows up the
-first time a saved model is actually used somewhere else.
+**Terminal 2 — frontend:**
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-**Also worth knowing:** while pulling real category values for the
-dropdowns, found that Phase 1's corruption filter (which only validated the
-`rate` column) had missed ~46 restaurants where the same upstream corruption
-landed in `name`, `location`, `rest_type`, or `listed_in_type` instead —
-recognizable by a distinctive fingerprint (embedded newlines, or fragments
-of the original review-tuple text like `'Rated ...`). Fixed in
-`clean_data.py`, and the entire pipeline (DuckDB, classifier, eval) was
-re-run end to end to confirm nothing downstream broke — it didn't; the fix
-only removed 0.4% of restaurants and metrics barely moved, which is itself
-useful confirmation the fix was precise rather than something that
-accidentally changed unrelated results.
+Then open the URL Vite prints (`http://localhost:5173`).
+
+The backend (`backend/main.py`) is a thin HTTP layer — it does not
+reimplement any logic. Every endpoint calls straight into the same, already
+-tested Phase 2-5 modules:
+- `GET /api/dashboard` → the same DuckDB aggregation queries as before
+- `GET /api/predict/options`, `POST /api/predict` → `model_utils.py` +
+  the saved classifier + a live per-request SHAP explanation
+- `POST /api/ask` → `nl_to_sql.ask()` unchanged (needs `ANTHROPIC_API_KEY`
+  set in the terminal running the backend)
+- `GET /api/eval` → `eval/eval_report.json` (eval_runner.py now writes this
+  alongside the markdown report specifically for this endpoint)
+
+**What was actually verified, and what wasn't — read this before treating
+it as "definitely correct":** every backend endpoint was tested for real
+with live HTTP requests, including a database-backed prediction (real
+89.7% output with real SHAP factors) and an explicit CORS check using the
+actual `Origin` header a browser sends (a common silent failure point
+between a frontend and backend on different ports). The frontend's
+production build was run and compiled with zero errors across 837 modules,
+and the custom CSS (including conditionally-applied classes like the tag
+chips) was confirmed to survive Tailwind's purge step by inspecting the
+compiled output directly. **What could not be verified: the actual
+rendered visual result.** Two different approaches to getting a headless
+browser screenshot in this environment (system Chromium via apt, and
+Playwright's browser installer) were both blocked by network restrictions.
+Every non-visual signal points to this being correct, but it was built and
+shipped without ever being seen rendered — check it visually before
+trusting it completely.
+
+### Design notes
+
+Same design language as the Streamlit version, carried over and given more
+room to work properly: charcoal / cream / vermillion / turmeric palette,
+"Baloo 2" + Inter, the "prediction slip" receipt card as the signature
+element for the Predict tab. Built with Tailwind (full config, not the
+restricted artifact subset) and Recharts for the Dashboard tab's charts.
+
+### On Power BI, honestly
+
+A real `.pbix` file wasn't built here — it's a proprietary Microsoft format
+with no way to create or verify it in this environment, unlike everything
+else in this repo. The Dashboard tab (Plotly in the Streamlit version,
+Recharts in the React version) was the alternative that could actually be
+built and confirmed working end to end.
+
+### Two real bugs caught while building this
+
+1. The classifier's category-bucketing class (`RareCategoryBucketer`) was
+   originally defined inside `train_classifier.py`'s `__main__` block —
+   works fine for training, but joblib pickles a reference to a class's
+   *module path*, not its code, so loading the saved model from a
+   different script failed with `Can't get attribute 'RareCategoryBucketer'
+   on <module '__main__'>`. Fixed by moving it into `src/model_utils.py`,
+   which both the training script and both frontends import from.
+2. While pulling real category values for the dropdowns, found that Phase
+   1's corruption filter (which only validated the `rate` column) had
+   missed ~46 restaurants where the same upstream corruption landed in
+   `name`, `location`, `rest_type`, or `listed_in_type` instead —
+   recognizable by a distinctive fingerprint (embedded newlines, or
+   fragments of the original review-tuple text like `'Rated ...`). Fixed
+   in `clean_data.py`; the entire pipeline was re-run end to end to confirm
+   nothing downstream broke (it didn't — the fix only removed 0.4% of
+   restaurants).
 
 ## Next step
 
